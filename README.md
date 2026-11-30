@@ -25,7 +25,7 @@ Belum tersedia.
 
 ### Manual (mode pengembang)
 
-1. Unduh `auto-logbook-ipb-x.y.z.zip` dari halaman **Releases**, lalu ekstrak. Atau clone repositori ini dan pakai folder `extension/`.
+1. Unduh `auto-logbook-ipb-x.y.z.zip` dari halaman [**Releases**](https://github.com/Aroneru/auto-logbook-ipb/releases/latest), lalu ekstrak. Atau clone repositori ini dan pakai folder `extension/`.
 2. Buka `chrome://extensions` (Edge: `edge://extensions`) dan aktifkan **Developer mode**.
 3. Klik **Load unpacked**, lalu pilih folder yang berisi `manifest.json`.
 4. Sematkan (pin) ikon Auto Logbook di toolbar agar mudah dibuka.
@@ -108,7 +108,7 @@ tools/                 CDP client, demo, pembuat ikon, pembuat zip
 | `npm run e2e` | Memuat ekstensi asli di Chrome headless dan mengujinya terhadap tiruan Student Portal lokal. Butuh Chrome dan `openssl`. Tidak ada request ke portal sungguhan. |
 | `npm run demo` | Membuka jendela Chrome biasa dengan ekstensi terpasang di tiruan Student Portal lokal, beserta contoh logbook dan file bukti, untuk dicoba langsung. Tutup jendelanya atau tekan Ctrl+C untuk berhenti. Butuh Chrome dan `openssl`. |
 | `npm run icons` | Membuat ulang ikon PNG (desainnya ada di `tools/make-icons.mjs`) |
-| `npm run pack` | Membuat `dist/auto-logbook-ipb-<versi>.zip` untuk Chrome Web Store |
+| `npm run pack` | Membuat `dist/auto-logbook-ipb-<versi>.zip` untuk Releases dan Chrome Web Store |
 
 ## Terima kasih
 
