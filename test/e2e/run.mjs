@@ -213,7 +213,7 @@ try {
     assert.equal(s.tab, 'settings');
     assert.equal(s.order.order, 'MDY');
     assert.equal(s.tpl, '{Task}\n{Notes}');
-    assert.deepEqual(s.issues, ['Pilih file bukti aktivitas.']);
+    assert.deepEqual(s.issues, ['Pilih file bukti di bagian Bukti aktivitas: satu file bawaan untuk semua entri, atau foto per tanggal.']);
     await shot('03-settings-after-paste');
   });
 
@@ -365,6 +365,76 @@ try {
     assert.equal(r.last.stoppedBy, 'session');
     await shot('10-session-expired');
     await ev(`fetch('/__test/expire?on=0')`);
+  });
+
+  await step('a sheet that names proof photos points to the per-date picker and uploads those files', async () => {
+    await ext('ALB.panel.clearDefaultBukti()');
+    await waitUntil('ALB.panel.s.bukti === null', { world: 'extension' });
+    await ev(`${SR}.querySelector('#alb-tab-data').click()`);
+    await pasteTsv(sheetsClipboard([
+      LOGBOOK[0],
+      ['Rapat koordinasi mingguan', 'Completed', '11/16/2026', '8:00:00 AM', '4:00:00 PM', '', '', '', '', 'Head Office (On-Site)', '- Rapat tim', '', 'IMG_20261116_090000.jpg'],
+      ['Panduan modul stok', 'Completed', '11/17/2026', '8:00:00 AM', '4:00:00 PM', '', '', '', '', 'WFA', '- Menulis panduan', '', 'foto-kerja-17nov.jpg'],
+    ]));
+    await waitUntil('ALB.panel.s.entries.length === 2 && ALB.panel.s.tab === "settings"', { world: 'extension' });
+    // The first paste had an empty Proof of Attendance column, so it was saved as unused: pick it by hand.
+    await ev(`(() => {
+      const el = ${SR}.querySelector('[data-fk="col-bukti"]');
+      el.value = [...el.options].find((o) => o.textContent.startsWith('Proof of Attendance')).value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitUntil('ALB.panel.s.entries.every((e) => e.buktiNamed)', { world: 'extension' });
+    const s = await ext(`({ issues: ALB.panel.issues(), named: ALB.panel.s.entries.map((e) => e.buktiNamed) })`);
+    assert.deepEqual(s.named, ['IMG_20261116_090000.jpg', 'foto-kerja-17nov.jpg']);
+    assert.deepEqual(s.issues, ['Pilih file bukti: kolom Proof of Attendance menyebut 2 nama file. Klik "Pilih bukti per tanggal" di bagian Bukti aktivitas, buka folder berisi file itu, lalu pilih semuanya (Ctrl+A).']);
+
+    // "Buka Pengaturan" on the send tab lands on the button that fixes it.
+    await ev(`${SR}.querySelector('#alb-tab-send').click()`);
+    await waitUntil(`${SR}.querySelector('[data-fk="fix-settings"]') !== null`);
+    await shot('10a-send-names-photos');
+    await clickFk('fix-settings');
+    const f = await ev(`(() => {
+      const a = ${SR}.activeElement;
+      return { fk: a && a.dataset.fk, text: a && a.textContent, primary: a && a.classList.contains('btn-primary'), fallback: ${SR}.querySelector('[data-fk="bukti-pick"]').textContent };
+    })()`);
+    assert.deepEqual(f, { fk: 'bukti-many', text: 'Pilih bukti per tanggal', primary: true, fallback: 'Pilih file bukti bawaan (opsional)' });
+    await shot('10b-bukti-named');
+
+    // A default file alone stands in, but those rows wait to be ticked.
+    await setFileInput('input[type=file]:not([multiple])', { name: 'kartu-magang.jpg', type: 'image/jpeg' });
+    await waitUntil('ALB.panel.s.bukti !== null', { world: 'extension' });
+    const d = await ext(`({ issues: ALB.panel.issues(), statuses: ALB.panel.s.entries.map((e) => e.status), queue: ALB.panel.queue().length, info: ALB.panel.statusInfo(ALB.panel.s.entries[0]) })`);
+    assert.deepEqual(d.issues, []);
+    assert.deepEqual(d.statuses, ['warn', 'warn']);
+    assert.equal(d.queue, 0);
+    assert.equal(d.info.label, 'Bukti pengganti');
+    assert.ok(d.info.msgs.some((m) => m.text === 'File "IMG_20261116_090000.jpg" belum dipilih, jadi memakai file bukti bawaan'));
+
+    // Picking the folder's photos (any letter case) gives every row its own file.
+    await ev(`(async () => {
+      const input = ${q('input[type=file][multiple]')};
+      const dt = new DataTransfer();
+      for (const name of ['IMG_20261116_090000.jpg', 'FOTO-KERJA-17NOV.JPG', 'IMG_20261118_100000.jpg']) {
+        const c = new OffscreenCanvas(64, 48);
+        c.getContext('2d').fillRect(0, 0, 32, 24);
+        dt.items.add(new File([await c.convertToBlob({ type: 'image/jpeg' })], name, { type: 'image/jpeg' }));
+      }
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitUntil('ALB.panel.s.buktiFiles.length === 3', { world: 'extension' });
+    const p = await ext(`({ bukti: ALB.panel.s.entries.map((e) => e.bukti.kind + ':' + e.bukti.name), statuses: ALB.panel.s.entries.map((e) => e.status) })`);
+    assert.deepEqual(p.bukti, ['named:IMG_20261116_090000.jpg', 'named:FOTO-KERJA-17NOV.JPG']);
+    assert.deepEqual(p.statuses, ['ready', 'ready']);
+    const hint = await ev(`${SR}.querySelector('[data-fk="bukti-many"]').nextElementSibling.textContent`);
+    assert.equal(hint, '3 file dipilih · 2 entri memakai file ini');
+
+    await ev(`${SR}.querySelector('#alb-tab-send').click()`);
+    await clickFk('send-all');
+    await runFinished();
+    const st = await serverState();
+    const sent = st.entries.filter((e) => e.date === '2026-11-16' || e.date === '2026-11-17').map((e) => [e.date, e.fileName]);
+    assert.deepEqual(sent, [['2026-11-16', 'IMG_20261116_090000.jpg'], ['2026-11-17', 'FOTO-KERJA-17NOV.JPG']]);
   });
 
   await step('activity list page offers the log link and opens the panel there', async () => {

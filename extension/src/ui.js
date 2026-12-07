@@ -315,22 +315,44 @@
       return this.s.entries.filter((e) => this.inFilter(e) && this.isPicked(e));
     }
 
-    issues() {
+    /** Entries whose bukti column names a file, and how many of those files aren't picked yet. */
+    buktiNeeds() {
+      const { data, map, entries } = this.s;
+      const named = entries.filter((e) => e.buktiNamed);
+      return {
+        named: named.length,
+        missing: named.filter((e) => !e.bukti || e.bukti.kind !== 'named').length,
+        all: named.length > 0 && named.length === entries.length,
+        header: data && map.bukti != null ? data.headers[map.bukti] : '',
+      };
+    }
+
+    /** Settings that block sending, each with the data-fk of the control that fixes it. */
+    issueList() {
       const out = [];
       const { data, map, model, formError, settings } = this.s;
       if (!data) return out;
-      if (map.tanggal == null) out.push('Pilih kolom Tanggal.');
-      if (!U.norm(settings.template)) out.push('Isi template Keterangan.');
+      if (map.tanggal == null) out.push({ text: 'Pilih kolom Tanggal.', fk: 'col-tanggal' });
+      if (!U.norm(settings.template)) out.push({ text: 'Isi template Keterangan.', fk: 'template' });
       if (this.ctx.kind === 'log') {
-        if (formError) out.push('Formulir portal belum terbaca.');
+        if (formError) out.push({ text: 'Formulir portal belum terbaca.' });
         if (model) {
-          if (model.missing.length) out.push(`Formulir portal tidak punya isian: ${model.missing.join(', ')}.`);
-          if (!settings.jenis || !settings.jenis.value) out.push('Pilih Jenis Kegiatan.');
-          if (model.dosen.length && !this.selectedDosen().length) out.push('Pilih minimal satu Dosen Penggerak.');
+          if (model.missing.length) out.push({ text: `Formulir portal tidak punya isian: ${model.missing.join(', ')}.` });
+          if (!settings.jenis || !settings.jenis.value) out.push({ text: 'Pilih Jenis Kegiatan.', fk: 'jenis' });
+          if (model.dosen.length && !this.selectedDosen().length) out.push({ text: 'Pilih minimal satu Dosen Penggerak.', fk: 'dosen-0' });
         }
       }
-      if (!this.s.bukti && !this.s.buktiFiles.length) out.push('Pilih file bukti aktivitas.');
+      if (!this.s.bukti && !this.s.buktiFiles.length) {
+        const need = this.buktiNeeds();
+        out.push(need.named
+          ? { text: `Pilih file bukti: kolom ${need.header} menyebut ${need.named} nama file. Klik "Pilih bukti per tanggal" di bagian Bukti aktivitas, buka folder berisi file itu, lalu pilih semuanya (Ctrl+A).`, fk: 'bukti-many' }
+          : { text: 'Pilih file bukti di bagian Bukti aktivitas: satu file bawaan untuk semua entri, atau foto per tanggal.', fk: 'bukti-pick' });
+      }
       return out;
+    }
+
+    issues() {
+      return this.issueList().map((i) => i.text);
     }
 
     counts(list) {
@@ -765,10 +787,16 @@
       else this.open();
     }
 
-    goTab(id) {
+    /** Show a step; with fk, bring that control into view and focus it. */
+    goTab(id, fk) {
       this.s.tab = id;
       this.render();
       this.refs.body.scrollTop = 0;
+      const el = fk && this.root.querySelector(`[data-fk="${CSS.escape(fk)}"]`);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        el.focus({ preventScroll: true });
+      }
     }
 
     scheduleRender() {
@@ -1315,6 +1343,10 @@
         },
       });
 
+      // When the sheet names a file per row, picking those files is the main job and the default is a fallback.
+      const need = this.buktiNeeds();
+      const named = need.named > 0;
+
       let current;
       if (bukti) {
         let thumb = h('div', { class: 'thumb' }, icon('file'));
@@ -1328,23 +1360,33 @@
           h('button', { type: 'button', class: 'btn btn-sm btn-danger', 'aria-label': 'Hapus file bukti bawaan', onclick: () => this.clearDefaultBukti() }, 'Hapus'));
       } else {
         current = h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'btn btn-primary', 'data-fk': 'bukti-pick', onclick: () => pick.click() }, 'Pilih file bukti bawaan'),
-          h('span', { class: 'hint' }, 'Mis. foto kartu/ID magang atau dokumentasi. Dipakai untuk semua entri dan disimpan di browser ini.'));
+          h('button', { type: 'button', class: named ? 'btn btn-sm btn-secondary' : 'btn btn-primary', 'data-fk': 'bukti-pick', onclick: () => pick.click() }, need.all ? 'Pilih file bukti bawaan (opsional)' : 'Pilih file bukti bawaan'),
+          h('span', { class: 'hint' }, named
+            ? 'Dipakai untuk entri yang tidak mendapat file sendiri. Disimpan di browser ini.'
+            : 'Mis. foto kartu/ID magang atau dokumentasi. Dipakai untuk semua entri dan disimpan di browser ini.'));
       }
 
       const matched = this.s.entries.filter((e) => e.bukti && (e.bukti.kind === 'date' || e.bukti.kind === 'named')).length;
+      let manyHint;
+      if (buktiFiles.length) {
+        manyHint = `${buktiFiles.length} file dipilih · ${matched} entri memakai file ini`;
+        if (need.missing) manyHint += ` · ${need.missing} nama file di kolom ${need.header} tidak ditemukan`;
+      } else if (named) {
+        manyHint = `${need.named} entri menyebut nama file di kolom ${need.header}. Buka folder berisi file itu, lalu pilih semuanya sekaligus (Ctrl+A). Tidak disimpan setelah halaman ditutup.`;
+      } else {
+        manyHint = 'Nama file yang memuat tanggal (mis. IMG_20260706_…jpg) dicocokkan otomatis. Tidak disimpan setelah halaman ditutup.';
+      }
+      const manyMain = named && (!buktiFiles.length || need.missing > 0);
       const many = h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-sm btn-secondary', 'data-fk': 'bukti-many', onclick: () => pickMany.click() }, 'Pilih bukti per tanggal (opsional)'),
-        buktiFiles.length
-          ? h('span', { class: 'hint' }, `${buktiFiles.length} file dipilih · ${matched} entri memakai file ini`)
-          : h('span', { class: 'hint' }, 'Nama file yang memuat tanggal (mis. IMG_20260706_…jpg) dicocokkan otomatis. Tidak disimpan setelah halaman ditutup.'),
+        h('button', { type: 'button', class: manyMain ? 'btn btn-primary' : 'btn btn-sm btn-secondary', 'data-fk': 'bukti-many', onclick: () => pickMany.click() }, named ? 'Pilih bukti per tanggal' : 'Pilih bukti per tanggal (opsional)'),
+        h('span', { class: 'hint' }, manyHint),
         buktiFiles.length ? h('button', { type: 'button', class: 'btn btn-sm btn-link', onclick: () => this.setBuktiFiles([]) }, 'Kosongkan') : null);
 
       return h('section', { class: 'card', 'aria-labelledby': 'alb-c5' },
         h('div', { class: 'card-head' }, h('div', {}, h('h3', { id: 'alb-c5' }, 'Bukti aktivitas'), h('p', { class: 'hint' }, 'Portal mewajibkan satu file bukti untuk setiap log.'))),
         buktiError ? banner('bad', buktiError) : null,
-        current,
-        many,
+        named ? many : current,
+        named ? current : many,
         h('label', { class: 'check' },
           h('input', { type: 'checkbox', 'data-fk': 'shrink', checked: settings.shrinkImages, onchange: (e) => this.setSetting('shrinkImages', e.target.checked) }),
           h('span', {}, 'Perkecil foto di atas 1 MB sebelum diunggah ', h('span', { class: 'hint' }, '(lebih cepat dan menghindari batas ukuran portal)'))),
@@ -1397,6 +1439,8 @@
           if (e.status === 'warn' && !e.flags.dateExists && !e.flags.outOfPeriod) label = 'Tanggal mendatang';
           msgs.push({ kind: 'warn', text: 'Tanggal setelah hari ini.' });
         }
+        // Its message is already in e.warnings.
+        if (e.flags.buktiFallback && e.status === 'warn' && !e.flags.dateExists && !e.flags.outOfPeriod && !e.flags.future) label = 'Bukti pengganti';
       }
       if (e.status === 'exists') msgs.push({ kind: '', text: 'Log dengan tanggal dan keterangan ini sudah ada.' });
       if (e.status === 'failed' && e.result) msgs.push({ kind: 'bad', text: e.result.message });
@@ -1414,12 +1458,14 @@
       if (!data) return this.viewNeedData();
       const visible = entries.filter((e) => this.inFilter(e));
       const c = this.counts(visible);
-      const issues = this.issues();
+      const issues = this.issueList();
       const top = [];
       if (notice) top.push(banner(notice.kind, notice.text));
       if (issues.length) {
-        top.push(banner('warn', h('div', {}, h('strong', {}, 'Lengkapi pengaturan sebelum mengirim:'), h('ul', {}, issues.map((t) => h('li', {}, t)))),
-          [h('button', { type: 'button', class: 'btn btn-sm btn-secondary', onclick: () => this.goTab('settings') }, 'Buka Pengaturan')]));
+        // The button goes straight to the control that fixes the first issue.
+        const target = (issues.find((i) => i.fk) || {}).fk;
+        top.push(banner('warn', h('div', {}, h('strong', {}, 'Lengkapi pengaturan sebelum mengirim:'), h('ul', {}, issues.map((i) => h('li', {}, i.text)))),
+          [h('button', { type: 'button', class: 'btn btn-sm btn-secondary', 'data-fk': 'fix-settings', onclick: () => this.goTab('settings', target) }, 'Buka Pengaturan')]));
       }
       const lr = this.s.lastRun;
       if (lr && !run && lr.done > 0) {

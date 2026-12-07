@@ -311,6 +311,9 @@
    *   buktiFiles?: [{id, name, dates}], hasDefaultBukti?: boolean,
    *   period?: {from, to}, today: "YYYY-MM-DD"
    * }
+   *
+   * entry.bukti is the file that will be sent ({kind: 'named'|'date'|'default', id, name} or null);
+   * entry.buktiNamed is the file name the bukti column asks for ('' when it names none).
    */
   M.buildEntries = (ctx) => {
     const { headers, rows, map, settings } = ctx;
@@ -404,11 +407,13 @@
 
       // Proof file: named in a column > matched by date in file name > default file
       let bukti = null;
-      const buktiRaw = U.norm(col(row, 'bukti'));
+      const buktiBase = U.norm(col(row, 'bukti')).split(/[\\/]/).pop();
+      // A cell names a file only if it has an extension ("IMG_0412.jpg"); a Drive link or "ada" does not.
+      const buktiNamed = /\.[a-z][a-z0-9]{1,4}$/i.test(buktiBase) ? buktiBase : '';
       const files = ctx.buktiFiles || [];
-      if (buktiRaw) {
-        const base = U.key(buktiRaw.split(/[\\/]/).pop());
-        const hit = files.find((f) => U.key(f.name) === base);
+      if (buktiNamed) {
+        const want = U.key(buktiNamed);
+        const hit = files.find((f) => U.key(f.name) === want);
         if (hit) bukti = { kind: 'named', id: hit.id, name: hit.name };
       }
       if (!bukti && date) {
@@ -416,7 +421,10 @@
         if (hit) bukti = { kind: 'date', id: hit.id, name: hit.name };
       }
       if (!bukti && ctx.hasDefaultBukti) bukti = { kind: 'default', id: 'default', name: ctx.defaultBuktiName || 'bukti bawaan' };
-      if (!bukti) errors.push(buktiRaw ? `File bukti "${buktiRaw}" belum dipilih` : 'File bukti belum dipilih');
+      if (!bukti) errors.push(buktiNamed ? `File bukti "${buktiNamed}" belum dipilih` : 'File bukti belum dipilih');
+      // The row asked for one file and would get another: say so, and don't pick it by default.
+      const buktiFallback = Boolean(buktiNamed && bukti && bukti.kind !== 'named');
+      if (buktiFallback) warnings.push(`File "${buktiNamed}" belum dipilih, jadi memakai ${bukti.kind === 'default' ? 'file bukti bawaan' : `"${bukti.name}"`}`);
 
       const entry = {
         id: `r${i}`,
@@ -431,9 +439,10 @@
         tipe,
         jenis,
         bukti,
+        buktiNamed,
         errors,
         warnings,
-        flags: {},
+        flags: buktiFallback ? { buktiFallback: true } : {},
         key: date ? M.entryKey(date, keterangan) : `row${i}`,
       };
 
@@ -455,7 +464,7 @@
   M.baseStatus = (e) => {
     if (e.errors.length) return 'invalid';
     if (e.flags.exists) return 'exists';
-    if (e.flags.dateExists || e.flags.outOfPeriod || e.flags.future) return 'warn';
+    if (e.flags.dateExists || e.flags.outOfPeriod || e.flags.future || e.flags.buktiFallback) return 'warn';
     return 'ready';
   };
 })(globalThis.ALB);

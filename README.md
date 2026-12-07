@@ -12,7 +12,7 @@ Ekstensi browser (Chrome/Edge) untuk mengisi **Log Aktivitas** di Student Portal
 - **Kolom dikenali otomatis.** Judul seperti *Tanggal*, *Jam Mulai*, *Keterangan*, *Lokasi*, *Work Date* atau *Task* langsung dipetakan, termasuk format tanggal 7/6/2026 vs 6/7/2026 dan jam seperti 8:00:00 AM.
 - **Keterangan fleksibel.** Gabungkan beberapa kolom dengan template, misalnya `{Task}` lalu `{Notes}` di baris berikutnya.
 - **Atur sekali, diingat seterusnya.** Tipe penyelenggaraan dan lokasi diatur per nilai kolom lokasi (mis. "WFA" → Online), sedangkan jenis kegiatan dan dosen penggerak dibaca dari formulir portal Anda.
-- **Bukti aktivitas.** Satu file bukti bawaan untuk semua entri, atau file per tanggal yang dicocokkan otomatis dari nama file (mis. `IMG_20260706_144140.jpg`). Foto besar diperkecil sebelum diunggah.
+- **Bukti aktivitas.** Satu file bukti bawaan untuk semua entri, atau file per tanggal yang dicocokkan otomatis dari nama file (mis. `IMG_20260706_144140.jpg`). Bila logbook punya kolom bukti berisi nama file (mis. *Proof of Attendance*), setiap entri memakai file yang disebut di barisnya. Foto besar diperkecil sebelum diunggah.
 - **Aman dari dobel.** Entri yang sudah ada di portal dilewati, dan setiap kiriman dicek muncul di daftar log.
 - **Uji dulu.** "Lihat data kiriman" menampilkan isian formulir sebelum dikirim, dan "Kirim 1 dulu" mengirim satu entri sebagai percobaan.
 - **Tanpa kata sandi.** Ekstensi bekerja di tab Student Portal yang sudah Anda buka dan tidak pernah membaca kata sandi.
@@ -35,7 +35,7 @@ Belum tersedia.
 1. Login ke [Student Portal](https://studentportal.ipb.ac.id), buka **Kemahasiswaan › Aktivitas**, lalu klik **Log** pada kegiatan Anda. Mengklik ikon Auto Logbook di toolbar juga membuka halaman Aktivitas.
 2. Klik tombol **Isi Otomatis** di samping tombol **Tambah**.
 3. **Data.** Di Google Sheets/Excel, blok baris logbook (boleh beserta baris judul kolom), tekan Ctrl+C, lalu tempel di kotak dengan Ctrl+V.
-4. **Pengaturan** (cukup sekali). Periksa pemetaan kolom dan template keterangan, pilih jenis kegiatan dan dosen penggerak, atur lokasi/tipe, lalu pilih file bukti.
+4. **Pengaturan** (cukup sekali). Periksa pemetaan kolom dan template keterangan, pilih jenis kegiatan dan dosen penggerak, atur lokasi/tipe, lalu pilih file bukti. Bila kolom bukti berisi nama file, klik **Pilih bukti per tanggal** dan pilih semua file di foldernya sekaligus (Ctrl+A). Pilihan ini tidak disimpan, jadi ulangi setelah halaman dibuka ulang.
 5. **Kirim.** Periksa daftar entri. Klik **Kirim 1 dulu**, pastikan hasilnya benar di portal, lalu klik **Kirim N entri**.
 
 Untuk minggu berikutnya cukup buka halaman Log, klik **Isi Otomatis**, tempel baris baru, lalu **Kirim**. Baris yang sudah terkirim otomatis dilewati.

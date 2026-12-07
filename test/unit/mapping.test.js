@@ -212,6 +212,41 @@ test('buildEntries picks per-date files, column-named files and enforces max len
   assert.equal(truncated[2].status, 'ready');
 });
 
+test('buildEntries never swaps a named proof file for another one silently', () => {
+  const headers = ['Tanggal', 'Jam', 'Keterangan', 'Bukti'];
+  const rows = [
+    ['06/07/2026', '08.00-16.00', 'Orientasi', 'foto-orientasi.jpg'],
+    ['07/07/2026', '08.00-16.00', 'Rapat', 'D:\\Foto\\rapat-tim.jpg'],
+    ['08/07/2026', '08.00-16.00', 'Dokumentasi', 'https://drive.google.com/file/d/abc/view'],
+    ['09/07/2026', '08.00-16.00', 'Rekap', 'ada'],
+  ];
+  const map = M.detectColumns(headers, rows);
+  assert.equal(map.bukti, 3);
+  const settings = { template: '{Keterangan}', defaultTipe: 'online', defaultLokasi: 'Rumah', locMap: {}, jenis: { value: '3', text: 'Kegiatan' } };
+  const build = (extra) => M.buildEntries({ headers, rows, map, order: 'DMY', settings, ...extra });
+
+  // Only a cell with a file extension names a file; links and "ada" don't.
+  const none = build({});
+  assert.deepEqual(none.map((e) => e.buktiNamed), ['foto-orientasi.jpg', 'rapat-tim.jpg', '', '']);
+  assert.deepEqual(none.map((e) => e.errors.find((x) => /bukti/i.test(x))),
+    ['File bukti "foto-orientasi.jpg" belum dipilih', 'File bukti "rapat-tim.jpg" belum dipilih', 'File bukti belum dipilih', 'File bukti belum dipilih']);
+
+  // A default file or a date match stands in, but those rows are flagged and not picked by default.
+  const dated = { id: 'f1', name: 'IMG_20260707_090000.jpg', dates: ['2026-07-07'] };
+  const fallback = build({ buktiFiles: [dated], hasDefaultBukti: true, defaultBuktiName: 'kartu.jpg' });
+  assert.deepEqual(fallback.map((e) => e.bukti.kind), ['default', 'date', 'default', 'default']);
+  assert.deepEqual(fallback.map((e) => e.status), ['warn', 'warn', 'ready', 'ready']);
+  assert.equal(fallback[0].flags.buktiFallback, true);
+  assert.equal(fallback[0].warnings[0], 'File "foto-orientasi.jpg" belum dipilih, jadi memakai file bukti bawaan');
+  assert.equal(fallback[1].warnings[0], 'File "rapat-tim.jpg" belum dipilih, jadi memakai "IMG_20260707_090000.jpg"');
+
+  // Once the named files are picked (any letter case), they win over the date match.
+  const picked = build({ buktiFiles: [dated, { id: 'f2', name: 'FOTO-ORIENTASI.JPG', dates: [] }, { id: 'f3', name: 'rapat-tim.jpg', dates: [] }], hasDefaultBukti: true });
+  assert.deepEqual(picked.map((e) => e.bukti.kind), ['named', 'named', 'default', 'default']);
+  assert.deepEqual(picked.map((e) => e.status), ['ready', 'ready', 'ready', 'ready']);
+  assert.deepEqual(picked.map((e) => e.warnings), [[], [], [], []]);
+});
+
 test('checkExisting tolerates truncated portal text and uses local history', () => {
   const entry = { date: '2026-07-06', keterangan: 'Orientasi dan penyusunan rencana kerja magang\n- Orientasi tim dan alur kerja', key: 'k1' };
   assert.equal(M.checkExisting(entry, [{ dates: ['2026-07-06'], text: 'Orientasi dan penyusunan rencana kerja magang ...' }]), 'exists');
