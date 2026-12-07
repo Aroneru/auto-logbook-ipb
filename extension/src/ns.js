@@ -10,7 +10,7 @@
   const ALB = (root.ALB = root.ALB || {});
   const U = (ALB.util = {});
 
-  U.VERSION = '0.1.0';
+  U.VERSION = '0.1.1';
 
   /** Collapse whitespace (including NBSP) and trim. */
   U.norm = (value) =>

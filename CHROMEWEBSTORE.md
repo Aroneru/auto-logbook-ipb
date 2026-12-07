@@ -144,6 +144,7 @@ The current screenshots come from the end-to-end test (`npm run e2e` with `E2E_W
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
 | 0.1.0 | 2026-11-21 | First version: paste/CSV/XLSX input, automatic column mapping, template description, location/type mapping, default and per-date proof files, duplicate detection, payload preview, send one/all with verification | Draft |
+| 0.1.1 | 2026-12-07 | Proof files named in a bukti column: the warning names the per-date picker and "Buka Pengaturan" focuses it, rows whose named file is missing are flagged instead of silently using the default file; columns that were empty on the first paste are detected once they have data | Draft |
 
 ## Review Notes
 

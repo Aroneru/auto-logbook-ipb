@@ -1,6 +1,6 @@
 {
   "name": "auto-logbook-ipb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Browser extension that fills the IPB Student Portal activity log (Log Aktivitas) from a Google Sheets/Excel logbook.",
   "type": "module",
