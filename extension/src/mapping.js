@@ -192,7 +192,8 @@
   };
 
   /**
-   * Resolve saved column choices ({ field: headerName | null }) against new headers.
+   * Resolve saved column choices against new headers. A saved value is a header name,
+   * false (the user chose "none") or null (nothing was found last time, so look again).
    * Falls back to auto-detection when the saved names belong to a different sheet.
    */
   M.resolveColumns = (headers, rows, saved) => {
@@ -205,22 +206,24 @@
 
     const map = {};
     for (const f of M.FIELD_KEYS) {
-      if (!(f in saved)) {
-        if (auto[f] != null) map[f] = auto[f];
-        continue;
-      }
-      if (saved[f] == null) continue; // explicitly "none"
-      const i = keys.indexOf(U.key(saved[f]));
+      const i = typeof saved[f] === 'string' ? keys.indexOf(U.key(saved[f])) : -1;
       if (i >= 0) map[f] = i;
-      else if (auto[f] != null) map[f] = auto[f];
+    }
+    // Detect the rest again, so a column filled in later (file names under "Bukti") is picked up,
+    // but never take a column that already belongs to another field.
+    const used = new Set(Object.values(map));
+    for (const f of M.FIELD_KEYS) {
+      if (map[f] != null || saved[f] === false || auto[f] == null || used.has(auto[f])) continue;
+      map[f] = auto[f];
+      used.add(auto[f]);
     }
     return map;
   };
 
-  /** Column map -> { field: headerName | null } for storage. */
-  M.columnsToNames = (headers, map) => {
+  /** Column map -> { field: headerName | false | null } for storage; `off` lists fields the user set to "none". */
+  M.columnsToNames = (headers, map, off = []) => {
     const out = {};
-    for (const f of M.FIELD_KEYS) out[f] = map[f] != null ? headers[map[f]] : null;
+    for (const f of M.FIELD_KEYS) out[f] = map[f] != null ? headers[map[f]] : off.includes(f) ? false : null;
     return out;
   };
 

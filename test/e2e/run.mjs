@@ -367,24 +367,21 @@ try {
     await ev(`fetch('/__test/expire?on=0')`);
   });
 
+  const namedRows = [
+    ['Rapat koordinasi mingguan', 'Completed', '11/16/2026', '8:00:00 AM', '4:00:00 PM', '', '', '', '', 'Head Office (On-Site)', '- Rapat tim', '', 'IMG_20261116_090000.jpg'],
+    ['Panduan modul stok', 'Completed', '11/17/2026', '8:00:00 AM', '4:00:00 PM', '', '', '', '', 'WFA', '- Menulis panduan', '', 'foto-kerja-17nov.jpg'],
+    ['Uji panduan modul stok', 'Completed', '11/18/2026', '8:00:00 AM', '10:00:00 PM', '', '', '', '', 'WFA', '- Uji panduan', '', 'IMG_20261118_100000.jpg'],
+  ];
+
   await step('a sheet that names proof photos points to the per-date picker and uploads those files', async () => {
     await ext('ALB.panel.clearDefaultBukti()');
     await waitUntil('ALB.panel.s.bukti === null', { world: 'extension' });
     await ev(`${SR}.querySelector('#alb-tab-data').click()`);
-    await pasteTsv(sheetsClipboard([
-      LOGBOOK[0],
-      ['Rapat koordinasi mingguan', 'Completed', '11/16/2026', '8:00:00 AM', '4:00:00 PM', '', '', '', '', 'Head Office (On-Site)', '- Rapat tim', '', 'IMG_20261116_090000.jpg'],
-      ['Panduan modul stok', 'Completed', '11/17/2026', '8:00:00 AM', '4:00:00 PM', '', '', '', '', 'WFA', '- Menulis panduan', '', 'foto-kerja-17nov.jpg'],
-    ]));
+    await pasteTsv(sheetsClipboard([LOGBOOK[0], ...namedRows.slice(0, 2)]));
     await waitUntil('ALB.panel.s.entries.length === 2 && ALB.panel.s.tab === "settings"', { world: 'extension' });
-    // The first paste had an empty Proof of Attendance column, so it was saved as unused: pick it by hand.
-    await ev(`(() => {
-      const el = ${SR}.querySelector('[data-fk="col-bukti"]');
-      el.value = [...el.options].find((o) => o.textContent.startsWith('Proof of Attendance')).value;
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    })()`);
-    await waitUntil('ALB.panel.s.entries.every((e) => e.buktiNamed)', { world: 'extension' });
-    const s = await ext(`({ issues: ALB.panel.issues(), named: ALB.panel.s.entries.map((e) => e.buktiNamed) })`);
+    // Proof of Attendance was empty on the first paste; now that it holds file names it is detected again.
+    const s = await ext(`({ col: ALB.panel.s.data.headers[ALB.panel.s.map.bukti], issues: ALB.panel.issues(), named: ALB.panel.s.entries.map((e) => e.buktiNamed) })`);
+    assert.equal(s.col, 'Proof of Attendance');
     assert.deepEqual(s.named, ['IMG_20261116_090000.jpg', 'foto-kerja-17nov.jpg']);
     assert.deepEqual(s.issues, ['Pilih file bukti: kolom Proof of Attendance menyebut 2 nama file. Klik "Pilih bukti per tanggal" di bagian Bukti aktivitas, buka folder berisi file itu, lalu pilih semuanya (Ctrl+A).']);
 
@@ -435,6 +432,21 @@ try {
     const st = await serverState();
     const sent = st.entries.filter((e) => e.date === '2026-11-16' || e.date === '2026-11-17').map((e) => [e.date, e.fileName]);
     assert.deepEqual(sent, [['2026-11-16', 'IMG_20261116_090000.jpg'], ['2026-11-17', 'FOTO-KERJA-17NOV.JPG']]);
+  });
+
+  await step('a column set to "Tidak dipakai" by hand stays off on the next paste', async () => {
+    await ev(`${SR}.querySelector('#alb-tab-settings').click()`);
+    await ev(`(() => {
+      const el = ${SR}.querySelector('[data-fk="col-bukti"]');
+      el.value = '';
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitUntil('ALB.panel.s.map.bukti == null', { world: 'extension' });
+    await ev(`${SR}.querySelector('#alb-tab-data').click()`);
+    await pasteTsv(sheetsClipboard([LOGBOOK[0], ...namedRows]));
+    await waitUntil('ALB.panel.s.entries.length === 3', { world: 'extension' });
+    const s = await ext(`({ bukti: ALB.panel.s.map.bukti ?? null, saved: ALB.panel.s.settings.columns.bukti, named: ALB.panel.s.entries.filter((e) => e.buktiNamed).length })`);
+    assert.deepEqual(s, { bukti: null, saved: false, named: 0 });
   });
 
   await step('activity list page offers the log link and opens the panel there', async () => {

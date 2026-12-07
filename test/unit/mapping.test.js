@@ -75,11 +75,28 @@ test('detectColumns falls back to content for header-less data', () => {
 
 test('resolveColumns keeps saved choices, explicit "none" and ignores foreign sheets', () => {
   const t = logbookTable();
-  const saved = { tanggal: 'Work Date', mulai: 'Work Start', selesai: 'Work End', keterangan: 'Milestone', detail: null, lokasi: 'Location' };
+  const saved = { tanggal: 'Work Date', mulai: 'Work Start', selesai: 'Work End', keterangan: 'Milestone', detail: false, lokasi: 'Location', bukti: null };
   const map = M.resolveColumns(t.headers, t.rows, saved);
   assert.equal(t.headers[map.keterangan], 'Milestone');
-  assert.equal(map.detail, undefined);
+  assert.equal(map.detail, undefined, 'false = the user chose "none"');
   assert.equal(t.headers[map.lokasi], 'Location');
+  assert.equal(map.bukti, undefined, 'Proof of Attendance is still empty');
+
+  // null only means "nothing found last time": a column filled in since is picked up.
+  const pb = t.headers.indexOf('Proof of Attendance');
+  const filled = t.rows.map((r, i) => r.map((v, c) => (c === pb && i < 5 ? `IMG_2026070${6 + i}_090000.jpg` : v)));
+  assert.equal(t.headers[M.resolveColumns(t.headers, filled, saved).bukti], 'Proof of Attendance');
+  assert.equal(M.resolveColumns(t.headers, filled, { ...saved, bukti: false }).bukti, undefined);
+
+  // Detecting again never takes a column the user gave to another field.
+  const moved = M.resolveColumns(t.headers, t.rows, { ...saved, keterangan: 'Notes', detail: null });
+  assert.equal(t.headers[moved.keterangan], 'Notes');
+  assert.equal(moved.detail, undefined);
+
+  const names = M.columnsToNames(t.headers, map, ['detail']);
+  assert.equal(names.keterangan, 'Milestone');
+  assert.equal(names.detail, false);
+  assert.equal(names.bukti, null);
 
   const foreign = M.resolveColumns(t.headers, t.rows, { tanggal: 'Tgl', keterangan: 'Uraian' });
   assert.equal(t.headers[foreign.tanggal], 'Work Date');

@@ -199,7 +199,7 @@
       if (!U.norm(st.template) || (names.length && M.templateUnknown(st.template, data.headers).length === names.length)) {
         st.template = M.defaultTemplate(data.headers, this.s.map);
       }
-      st.columns = M.columnsToNames(data.headers, this.s.map);
+      st.columns = M.columnsToNames(data.headers, this.s.map, this.columnsOff());
       if (data.hasHeader || data.reusedHeaders) st.lastHeaders = data.headers.slice();
       this.syncLocations();
       this.detectOrder();
@@ -1078,11 +1078,18 @@
         h('button', { type: 'button', class: 'btn btn-primary', onclick: () => this.goTab('data') }, 'Ke langkah Data'));
     }
 
+    /** Fields the user set to "— Tidak dipakai —" that are still unmapped. */
+    columnsOff() {
+      const saved = this.s.settings.columns || {};
+      return M.FIELD_KEYS.filter((f) => saved[f] === false && this.s.map[f] == null);
+    }
+
     setColumn(field, value) {
       const { data, settings } = this.s;
       if (value === '') delete this.s.map[field];
       else this.s.map[field] = Number(value);
-      settings.columns = M.columnsToNames(data.headers, this.s.map);
+      // A hand-picked "none" is saved as false so later pastes don't detect the column again.
+      settings.columns = M.columnsToNames(data.headers, this.s.map, value === '' ? [...this.columnsOff(), field] : this.columnsOff());
       if (field === 'lokasi') this.syncLocations();
       if (field === 'tanggal') this.detectOrder();
       this.saveSettings();
